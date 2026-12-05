@@ -1,5 +1,5 @@
 {
-  "whois.enterADomainIpAddressOrAsNumber": "输入域名、IP 地址或 AS 号",
+  "whois.enterADomainIpAddressOrAsNumber": "输入域名，例如 qq.com",
   "whois.queryingTheRegistry": "正在向注册局查询…",
   "whois.basicInformation": "基础信息",
   "whois.queryProtocol": "查询协议",

@@ -1,5 +1,5 @@
 {
-  "whois.enterADomainIpAddressOrAsNumber": "Enter a domain, IP address or AS number",
+  "whois.enterADomainIpAddressOrAsNumber": "Enter a domain, for example qq.com",
   "whois.queryingTheRegistry": "Querying the registry…",
   "whois.basicInformation": "Basic information",
   "whois.queryProtocol": "Query protocol",
