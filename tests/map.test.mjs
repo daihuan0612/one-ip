@@ -7,29 +7,19 @@ import {
   normalizeMapConfig,
 } from "../src/lib/map.ts";
 
-test("map configuration enables Tianditu only with an explicit token", () => {
-  assert.deepEqual(normalizeMapConfig({ provider: "osm", token: "x" }), {
-    provider: "osm",
-  });
-  assert.deepEqual(
-    normalizeMapConfig({ provider: "tianditu", token: "  key  " }),
-    { provider: "tianditu", token: "key" },
-  );
-  assert.deepEqual(normalizeMapConfig({ provider: "tianditu" }), {
-    provider: "osm",
-  });
+test("map configuration always resolves to the keyless provider", () => {
+  assert.deepEqual(normalizeMapConfig(), { provider: "osm" });
 });
 
-test("Tianditu uses the Web Mercator base and annotation layers", () => {
-  const layers = mapTileLayers({ provider: "tianditu", token: "key&value" });
-  assert.equal(layers.length, 2);
-  assert.match(layers[0].url, /T=vec_w/);
-  assert.match(layers[1].url, /T=cva_w/);
-  assert.match(layers[0].url, /tk=key%26value/);
-  assert.match(layers[0].options.attribution, /天地图/);
+test("map tiles use a single OpenStreetMap layer", () => {
+  const layers = mapTileLayers();
+  assert.equal(layers.length, 1);
+  assert.match(layers[0].url, /tile\.openstreetmap\.org/);
+  assert.match(layers[0].options.attribution, /OpenStreetMap/);
+  assert.equal(layers[0].options.referrerPolicy, "strict-origin");
 });
 
-test("a Tianditu tile failure switches to OpenStreetMap", () => {
+test("a tile failure reports one error without switching providers", () => {
   const created = [];
   const tileLayer = (url, options) => {
     const handlers = new Map();
@@ -62,14 +52,12 @@ test("a Tianditu tile failure switches to OpenStreetMap", () => {
   attachMapLayers(
     tileLayer,
     {},
-    { provider: "tianditu", token: "key" },
     () => {},
     () => errors.push("error"),
   );
+  assert.equal(created.length, 1);
   created[0].emit("tileerror");
-  assert.equal(created[0].removed, true);
-  assert.match(created[2].url, /tile\.openstreetmap\.org/);
-  created[2].emit("tileerror");
+  created[0].emit("tileerror");
   assert.deepEqual(errors, ["error"]);
 });
 

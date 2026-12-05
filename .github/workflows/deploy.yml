@@ -1,0 +1,50 @@
+name: Deploy to Cloudflare Workers
+
+# 推送到 main 就跑：装依赖 → 构建 → 测试 → wrangler deploy。
+# 需要仓库 Secrets：CLOUDFLARE_API_TOKEN、CLOUDFLARE_ACCOUNT_ID。
+# 部署目标是 wrangler.toml 里的 Worker + 静态资源（/api 由 Worker 处理），不是纯静态 Pages。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HUSKY: 0
+  WRANGLER_SEND_METRICS: false
+
+jobs:
+  deploy:
+    name: Build, test and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      - name: Test
+        run: pnpm test
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::先在仓库 Settings → Secrets 里加 CLOUDFLARE_API_TOKEN 和 CLOUDFLARE_ACCOUNT_ID。"
+            exit 1
+          fi
+          pnpm exec wrangler deploy

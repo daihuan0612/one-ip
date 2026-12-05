@@ -9,7 +9,6 @@ import {
   Gauge,
   Globe,
   LockKeyholeOpen,
-  Radar,
   Search,
   ShieldAlert,
   Webcam,
@@ -78,12 +77,6 @@ export function HomeShortcuts() {
       label: "WHOIS",
       description: t("pageHelp.lookUpRegistrationDetailsDomainIpAsnIncluding"),
       icon: FileSearch,
-    },
-    {
-      path: "/ping",
-      label: t("home.globalPing"),
-      description: t("pageHelp.testLatencyPacketLossRegionsAroundWorldCompare"),
-      icon: Radar,
     },
     {
       path: "/browser/fingerprint",

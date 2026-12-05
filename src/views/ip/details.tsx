@@ -1,5 +1,4 @@
 import { lazy, Suspense, useMemo, type ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { CopyButton } from "@/components/copy-button";
 import { CountryFlag } from "@/components/country-flag";
 import { DataTable } from "@/components/data-table";
@@ -16,7 +15,6 @@ import { useAtom } from "jotai";
 import { Crown, Eye, EyeOff, ShieldAlert } from "lucide-react";
 import { IpFacts } from "./field-help";
 import { threatLabels, type IpbotLookup } from "./ipbot";
-import { IpLatency } from "./latency";
 import { LocationMap } from "./location-map";
 import { PerfectScoreEffects } from "./perfect-score-effects";
 import { ipProfile } from "./profile";
@@ -25,7 +23,6 @@ import {
   reputationScaleClass,
   routeGraphStateClass,
 } from "./styles";
-import { useIpLatency } from "./use-ip-latency";
 
 const IpProfileGraph = lazy(() => import("./profile-graph"));
 const IpRouteGraph = lazy(() => import("./route-graph"));
@@ -66,7 +63,6 @@ export function IpDetails({
   const d = data.profile;
   const threats = threatLabels(d, true);
   const profile = useMemo(() => ipProfile(d), [d]);
-  const inbound = useIpLatency(d.ip);
   const chip = (label: string, tone: ChipTone = "neutral", title?: string) => (
     <span
       data-ip-chip=""
@@ -254,7 +250,6 @@ export function IpDetails({
           key={d.ip}
           data={d}
           profile={profile}
-          inbound={inbound}
         />
       </Suspense>
       <div className={factColumnsClass}>
@@ -424,7 +419,6 @@ export function IpDetails({
           }
         />
       </div>
-      <IpLatency measurement={inbound} />
       <div className={factColumnsClass}>
         {!!d.related_domains?.length && (
           <ToolCard title={t("ip.relatedDomains")}>
@@ -469,13 +463,6 @@ export function IpDetails({
           currentAsnName={d.asOrganization}
         />
       </Suspense>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" asChild>
-          <Link to={`/ping/?host=${encodeURIComponent(d.ip)}`}>
-            {t("common.globalLatencyTest")}
-          </Link>
-        </Button>
-      </div>
     </div>
   );
 }

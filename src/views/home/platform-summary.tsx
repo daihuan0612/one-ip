@@ -11,7 +11,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { UnderlineHover } from "@/components/underline-hover";
-import { t, locale } from "@/i18n";
+import { t } from "@/i18n";
 import { localizeCatalogItem } from "@/lib/localize-catalog";
 import { aiPlatforms } from "@/views/ai/platforms";
 import { probeAiDomain } from "@/views/ai/probe";
@@ -178,6 +178,11 @@ export function PlatformSummary() {
       refetchOnWindowFocus: false,
     })),
   });
+  const rows = featured
+    .map((service, index) => ({ service, query: statuses[index] }))
+    .filter(({ query }) => !query.isError || Boolean(query.data));
+  // Unreadable sources are left out; with nothing readable the card is gone.
+  if (visible && rows.length === 0) return null;
   return (
     <Card ref={ref}>
       <CardHeader>
@@ -192,16 +197,11 @@ export function PlatformSummary() {
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-2 gap-x-3 md:grid-cols-1 lg:grid-cols-2">
-          {featured
-            .map((service, index) => ({ service, query: statuses[index] }))
+          {rows
             .sort(
               (a, b) =>
-                statusOrder(
-                  a.query.isError ? undefined : a.query.data?.status?.indicator,
-                ) -
-                statusOrder(
-                  b.query.isError ? undefined : b.query.data?.status?.indicator,
-                ),
+                statusOrder(a.query.data?.status?.indicator) -
+                statusOrder(b.query.data?.status?.indicator),
             )
             .map(({ service, query }) => {
               const indicator = query.data?.status?.indicator;
@@ -223,61 +223,20 @@ export function PlatformSummary() {
                     </Link>
                   </UnderlineHover>
                   <span
-                    className="flex shrink-0 flex-col items-end gap-0.5 text-right"
-                    title={query.error?.message}
+                    className="shrink-0 font-[650] tabular-nums max-md:text-[12px]"
+                    style={{
+                      color: !indicator
+                        ? "var(--muted-foreground)"
+                        : indicator === "none"
+                          ? "var(--success)"
+                          : "var(--danger)",
+                    }}
                   >
-                    <span
-                      className="font-[650] tabular-nums max-md:text-[12px]"
-                      style={{
-                        color: query.isError
-                          ? "var(--warning)"
-                          : !indicator
-                            ? "var(--muted-foreground)"
-                            : indicator === "none"
-                              ? "var(--success)"
-                              : "var(--danger)",
-                      }}
-                    >
-                      {query.isPending ? (
-                        <Pending>{t("common.lookingUpLabel")}</Pending>
-                      ) : query.isError ? (
-                        t(
-                          query.data
-                            ? "status.updateFailed"
-                            : "status.lookupFailed",
-                        )
-                      ) : (
-                        (statusLabels[indicator ?? ""] ??
-                        t("common.pendingConfirmation"))
-                      )}
-                    </span>
-                    {query.isError && query.data && (
-                      <>
-                        <span className="text-[10px] text-muted-foreground">
-                          {t("status.lastKnownStatus", [
-                            statusLabels[indicator ?? ""] ??
-                              t("common.pendingConfirmation"),
-                          ])}
-                        </span>
-                        <time
-                          dateTime={query.data.fetchedAt}
-                          className="text-[10px] text-muted-foreground"
-                          title={t("status.lastSuccessfulUpdate", [
-                            new Date(query.data.fetchedAt).toLocaleString(
-                              locale,
-                            ),
-                          ])}
-                          aria-label={t("status.lastSuccessfulUpdate", [
-                            new Date(query.data.fetchedAt).toLocaleString(
-                              locale,
-                            ),
-                          ])}
-                        >
-                          {new Date(query.data.fetchedAt).toLocaleTimeString(
-                            locale,
-                          )}
-                        </time>
-                      </>
+                    {query.isPending ? (
+                      <Pending>{t("common.lookingUpLabel")}</Pending>
+                    ) : (
+                      (statusLabels[indicator ?? ""] ??
+                      t("common.pendingConfirmation"))
                     )}
                   </span>
                 </div>

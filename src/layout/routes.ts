@@ -50,7 +50,6 @@ export const secondaryRoutes = [
   "/",
   "/ip",
   "/whois",
-  "/ping",
   "/status",
   ...browserChecks.map((page) => `/browser/${page}`),
 ] as const;
@@ -77,7 +76,6 @@ export const legacyRoutes: Record<string, string> = {
   "/connectivity": "/unlock/sites",
   "/link": "/unlock/sites",
   "/dns": "/leak/dns",
-  "/network/ping": "/ping",
   "/webrtc": "/leak/webrtc",
   "/network/webrtc": "/leak/webrtc",
   "/browser/webrtc": "/leak/webrtc",

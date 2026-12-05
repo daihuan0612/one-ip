@@ -1,8 +1,8 @@
 import { HttpError, publicIp, upstream } from "./http.js";
 
 /**
- * ipbot (https://ipbot.net) is the only data source: IP data, Global Ping (ipbot runs
- * the Globalping measurements) and service status.
+ * ipbot (https://ipbot.net) is the only data source: IP data, WHOIS,
+ * network routing and service status.
  */
 export const IPBOT_API_URL = "https://api.ipbot.net";
 
@@ -47,7 +47,7 @@ export async function ipbot(env, path, maxBytes) {
 }
 
 /**
- * Calls a whitelist-only route (ping, status, WHOIS, network). ipbot's own 4xx messages
+ * Calls a whitelist-only route (status, WHOIS, network). ipbot's own 4xx messages
  * (invalid target, unknown service) reach the visitor; anything else is a 502.
  */
 async function partner(env, path, init = {}, maxBytes = 2_000_000) {
@@ -89,30 +89,6 @@ async function partner(env, path, init = {}, maxBytes = 2_000_000) {
   } catch {
     throw new HttpError(502, "外部数据源返回了无效数据");
   }
-}
-
-/** Global Ping probe locations (ipbot keeps Globalping's catalog). */
-export const pingNodes = (env) => partner(env, "/ping/nodes", {}, 8_000_000);
-
-/** Starts a measurement; `input` is checked again by ipbot. */
-export const startPing = (input, env) =>
-  partner(env, "/ping/start", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      host: input.host,
-      protocol: input.protocol,
-      preferred: input.preferred,
-      nodes: input.nodes,
-      regions: input.regions,
-      perRegion: input.perRegion,
-    }),
-  });
-
-export function pingResult(id, env) {
-  if (!/^[a-zA-Z0-9_-]{8,80}$/.test(id))
-    throw new HttpError(400, "无效的测量 ID");
-  return partner(env, `/ping/result/${id}`);
 }
 
 /** ipbot labels third-party monitors by provider; the site only names ipbot. */

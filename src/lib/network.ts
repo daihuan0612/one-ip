@@ -57,9 +57,25 @@ export async function request<T>(
         }
         if (mode === "headers") return response.headers as T;
         if (mode === "response") return response as T;
-        return (
-          mode === "text" ? response.text() : response.json()
-        ) as Promise<T>;
+        if (mode === "text") return response.text() as Promise<T>;
+        // Read the body as text and parse it here: trusting Content-Type both rejects valid JSON sent as
+        // text/plain and hides "Unexpected token '<'" when a static host answers /api/* with index.html.
+        if (typeof response.text !== "function")
+          return (await response.json()) as T;
+        const body = await response.text();
+        try {
+          return JSON.parse(body) as T;
+        } catch {
+          const contentType = response.headers.get("content-type") ?? "";
+          throw new HttpRequestError(
+            response.status,
+            t(
+              contentType.includes("html") || body.trimStart().startsWith("<")
+                ? "api.apiReturnedAPageInsteadOfDataTheBackendIsNotRunning"
+                : "api.apiReturnedANonJsonResponseTheBackendMayNotBeDeployed",
+            ),
+          );
+        }
       })(),
       aborted,
     ]);

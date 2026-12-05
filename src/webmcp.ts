@@ -75,31 +75,31 @@ function selected<T extends { name: string }>(
 export function createWebMcpTools(navigate: (path: string) => void): Tool[] {
   return [
     {
-      name: "one_ip_open_page",
+      name: "ip_open_page",
       description:
-        "Open a One IP diagnostics page, including the interactive browser permission page.",
+        "Open a diagnostics page on this site, including the interactive browser permission page.",
       inputSchema: {
         type: "object",
         properties: {
           path: {
             type: "string",
             enum: pages,
-            description: "Exact One IP page path",
+            description: "Exact page path on this site",
           },
         },
         required: ["path"],
       },
       execute: (input) => {
         const path = required(input, "path");
-        if (!pages.includes(path)) throw new Error("Unknown One IP page path");
+        if (!pages.includes(path)) throw new Error("Unknown page path");
         navigate(path);
         return { page: path };
       },
     },
     {
-      name: "one_ip_current_ip",
+      name: "ip_current_ip",
       description:
-        "Get the IP address and geography observed by One IP's own server for this browser connection.",
+        "Get the IP address and geography observed by this site's server for this browser connection.",
       inputSchema: empty,
       annotations: { readOnlyHint: true },
       execute: async (_, { signal }) => {
@@ -109,7 +109,7 @@ export function createWebMcpTools(navigate: (path: string) => void): Tool[] {
       },
     },
     {
-      name: "one_ip_browser_egress",
+      name: "ip_browser_egress",
       description:
         "Read an IP exit observed directly by this browser: IPv4, IPv6, mainland China, or Cloudflare. A source can be unavailable because of network or CORS restrictions.",
       inputSchema: {
@@ -136,7 +136,7 @@ export function createWebMcpTools(navigate: (path: string) => void): Tool[] {
       },
     },
     {
-      name: "one_ip_lookup_ip",
+      name: "ip_lookup_ip",
       description:
         "Look up the supplied IPv4 or IPv6 address, including location, ASN, reputation, and risk data from ipbot. Returns source data; results are third-party content.",
       inputSchema: {
@@ -153,9 +153,9 @@ export function createWebMcpTools(navigate: (path: string) => void): Tool[] {
       },
     },
     {
-      name: "one_ip_ip_network",
+      name: "ip_ip_network",
       description:
-        "Read ASN and BGP network topology information for a public IPv4 or IPv6 address from One IP's server.",
+        "Read ASN and BGP network topology information for a public IPv4 or IPv6 address from this site's server.",
       inputSchema: {
         type: "object",
         properties: { ip: text("Public IPv4 or IPv6 address") },
@@ -169,7 +169,7 @@ export function createWebMcpTools(navigate: (path: string) => void): Tool[] {
       },
     },
     {
-      name: "one_ip_lookup_whois",
+      name: "ip_lookup_whois",
       description:
         "Read WHOIS or RDAP registration records for a domain, IP address, or ASN. Results come from external registries.",
       inputSchema: {
@@ -188,70 +188,14 @@ export function createWebMcpTools(navigate: (path: string) => void): Tool[] {
       },
     },
     {
-      name: "one_ip_run_ping",
+      name: "ip_service_status",
       description:
-        "Run a remote ping measurement against a public host through ipbot. Sends the target to ipbot and may take several seconds. Select one to six continents and one to eight probes per continent.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          host: text("Public domain or IP address, without a scheme or path"),
-          protocol: { type: "string", enum: ["icmp", "https"] },
-          regions: {
-            type: "array",
-            items: {
-              type: "string",
-              enum: ["AF", "AS", "EU", "NA", "OC", "SA"],
-            },
-            minItems: 1,
-            maxItems: 6,
-          },
-          perRegion: { type: "integer", minimum: 1, maximum: 8 },
-        },
-        required: ["host"],
-      },
-      annotations: { consequentialHint: true },
-      execute: async (input, { signal }) => {
-        const host = required(input, "host");
-        if (!/^[\da-zA-Z.:-]+$/.test(host))
-          throw new Error("Enter a host without a URL scheme, path, or port");
-        const protocol = input.protocol ?? "icmp";
-        if (protocol !== "icmp" && protocol !== "https")
-          throw new Error("Invalid protocol");
-        const regions = input.regions ?? ["AS", "EU", "NA"];
-        if (
-          !Array.isArray(regions) ||
-          !regions.length ||
-          regions.length > 6 ||
-          regions.some(
-            (region) => !["AF", "AS", "EU", "NA", "OC", "SA"].includes(region),
-          )
-        )
-          throw new Error("Invalid regions");
-        const perRegion = input.perRegion ?? 2;
-        if (
-          !Number.isInteger(perRegion) ||
-          Number(perRegion) < 1 ||
-          Number(perRegion) > 8 ||
-          new Set(regions).size * Number(perRegion) > 50
-        )
-          throw new Error("Invalid probe count");
-        const { runPing } = await import("@/views/ping/api");
-        signal.throwIfAborted();
-        return runPing(
-          { host, protocol, regions, perRegion: Number(perRegion) },
-          signal,
-        );
-      },
-    },
-    {
-      name: "one_ip_service_status",
-      description:
-        "Read the latest incident and component status for one service listed on One IP's status page.",
+        "Read the latest incident and component status for one service listed on this site's status page.",
       inputSchema: {
         type: "object",
         properties: {
           service: text(
-            "Service name or ID; call one_ip_catalog for available services",
+            "Service name or ID; call ip_catalog for available services",
           ),
         },
         required: ["service"],
@@ -273,7 +217,7 @@ export function createWebMcpTools(navigate: (path: string) => void): Tool[] {
       },
     },
     {
-      name: "one_ip_ai_network",
+      name: "ip_ai_network",
       description:
         "Check reachability and readable network exit for one supported AI platform. Browser access and login are not guaranteed.",
       inputSchema: {
@@ -312,12 +256,12 @@ export function createWebMcpTools(navigate: (path: string) => void): Tool[] {
       },
     },
     {
-      name: "one_ip_connectivity",
+      name: "ip_connectivity",
       description:
-        "Measure this browser's reachability and median latency to one site from One IP's fixed target catalog. Makes up to eight browser requests.",
+        "Measure this browser's reachability and median latency to one site from this site's fixed target catalog. Makes up to eight browser requests.",
       inputSchema: {
         type: "object",
-        properties: { site: text("Exact site name from one_ip_catalog") },
+        properties: { site: text("Exact site name from ip_catalog") },
         required: ["site"],
       },
       annotations: { readOnlyHint: true, untrustedContentHint: true },
@@ -336,12 +280,12 @@ export function createWebMcpTools(navigate: (path: string) => void): Tool[] {
       },
     },
     {
-      name: "one_ip_site_egress",
+      name: "ip_site_egress",
       description:
         "Check which IP exit a listed third-party website observes from this browser, when readable; also report reachability. The destination sees a browser request.",
       inputSchema: {
         type: "object",
-        properties: { site: text("Exact site name from one_ip_catalog") },
+        properties: { site: text("Exact site name from ip_catalog") },
         required: ["site"],
       },
       annotations: { readOnlyHint: true, untrustedContentHint: true },
@@ -357,7 +301,7 @@ export function createWebMcpTools(navigate: (path: string) => void): Tool[] {
       },
     },
     {
-      name: "one_ip_browser_diagnostics",
+      name: "ip_browser_diagnostics",
       description:
         "Inspect this browser's environment, permissions, automation signals, consistency, fingerprint, TLS, WebRTC exits, or local deep diagnostics. Fingerprint and WebRTC results describe this browser and can be sensitive. Permission states are read without requesting access.",
       inputSchema: {
@@ -464,9 +408,9 @@ export function createWebMcpTools(navigate: (path: string) => void): Tool[] {
       },
     },
     {
-      name: "one_ip_catalog",
+      name: "ip_catalog",
       description:
-        "List available One IP pages, service names, connectivity sites, and AI platforms before selecting a diagnostic tool.",
+        "List available pages on this site, service names, connectivity sites, and AI platforms before selecting a diagnostic tool.",
       inputSchema: empty,
       annotations: { readOnlyHint: true },
       execute: () => ({

@@ -1,7 +1,6 @@
 import { cachedJson } from "./cache.js";
-import { challengeConfig, verifyChallenge } from "./challenges.js";
 import { cfGeo } from "./geo.js";
-import { clientIp, HttpError, inputJson, json, publicIp } from "./http.js";
+import { clientIp, HttpError, json, publicIp } from "./http.js";
 import { siteIcon } from "./icons.js";
 import {
   geoIp,
@@ -9,10 +8,7 @@ import {
   ipProfile,
   lookupIp,
   lookupRegistration,
-  pingNodes,
-  pingResult,
   serviceStatus,
-  startPing,
 } from "./ipbot.js";
 import { mapConfig } from "./map.js";
 import { rateLimit } from "./rate-limit.js";
@@ -21,6 +17,25 @@ import { tlsFingerprint } from "./tls-fingerprint.js";
 import { registrationTarget } from "./whois.js";
 
 /** @type {ExportedHandler<Env>} */
+const KNOWN_PATHS = new Set(["/me", "/map/config", "/browser/tls-fingerprint"]);
+const KNOWN_PREFIXES = [
+  "/icons/",
+  "/geoip/",
+  "/ip/network/",
+  "/ip/lookup/",
+  "/ip/profile/",
+  "/whois/lookup/",
+  "/status/",
+  "/dns",
+  "/dns/",
+];
+
+const isKnownPath = (path) =>
+  KNOWN_PATHS.has(path) ||
+  KNOWN_PREFIXES.some((prefix) =>
+    prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix || path.startsWith(`${prefix}/`),
+  );
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -39,43 +54,22 @@ export default {
       const origin = request.headers.get("Origin");
       if (origin && origin !== url.origin)
         throw new HttpError(403, "仅支持同源调用");
-      if (!["GET", "POST"].includes(request.method))
-        throw new HttpError(405, "不支持此请求方法");
-      const key = clientIp(request) ?? "local";
       const path = url.pathname.slice(4).replace(/\/$/, "");
-      const limiter =
-        request.method === "POST"
-          ? env.ACTION_LIMITER
-          : path.startsWith("/icons/")
-            ? (env.ICON_LIMITER ?? env.API_LIMITER)
-            : env.API_LIMITER;
-      const bucket =
-        request.method === "POST"
-          ? "action"
-          : path.startsWith("/icons/")
-            ? "icon"
-            : "api";
-      if (
-        !(await rateLimit(
-          limiter,
-          key,
-          bucket,
-          request.method === "POST" ? 5 : 180,
-        ))
-      )
-        throw new HttpError(429, "请求过于频繁，请一分钟后重试");
+      // Removed features answer 404 for every method, before any method gate.
       if (path === "/dns" || path.startsWith("/dns/"))
         throw new HttpError(404, "接口不存在");
-      const isAction = path === "/ping/start";
-      if (
-        (isAction && request.method !== "POST") ||
-        (!isAction && request.method !== "GET")
-      )
+      if (!isKnownPath(path)) throw new HttpError(404, "接口不存在");
+      if (request.method !== "GET")
         throw new HttpError(405, "不支持此请求方法");
+      const key = clientIp(request) ?? "local";
+      const limiter = path.startsWith("/icons/")
+        ? (env.ICON_LIMITER ?? env.API_LIMITER)
+        : env.API_LIMITER;
+      const bucket = path.startsWith("/icons/") ? "icon" : "api";
+      if (!(await rateLimit(limiter, key, bucket, 180)))
+        throw new HttpError(429, "请求过于频繁，请一分钟后重试");
       if (path === "/browser/tls-fingerprint")
         return json(tlsFingerprint(request));
-      if (path === "/browser/challenges")
-        return json(challengeConfig(env, url.hostname));
       if (path.startsWith("/icons/"))
         return await siteIcon(decodeURIComponent(path.slice(7)));
       if (path === "/map/config") return json(mapConfig(env));
@@ -145,34 +139,6 @@ export default {
           () => lookupRegistration(query, env),
         );
       }
-      if (path === "/ping/nodes")
-        return await cachedJson(
-          new URL("/api/ping/nodes", url.origin),
-          300,
-          () => pingNodes(env),
-          (data) => data.length > 0,
-        );
-      if (path === "/ping/start") {
-        const input = await inputJson(request);
-        if (
-          !["turnstile", "turnstile-noninteractive"].includes(
-            input.verification?.provider,
-          )
-        )
-          throw new HttpError(403, "验证凭证无效，请重新验证");
-        const verification = await verifyChallenge(
-          input.verification,
-          env,
-          url.hostname,
-          "ping_start",
-          clientIp(request) ?? undefined,
-        );
-        if (!verification.success)
-          throw new HttpError(403, verification.message);
-        return json(await startPing(input, env));
-      }
-      if (path.startsWith("/ping/result/"))
-        return json(await pingResult(path.slice(13), env));
       if (path.startsWith("/status/")) {
         const service = services.find((s) => s.id === path.slice(8));
         if (!service) throw new HttpError(404, "未知服务");

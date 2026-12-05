@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ToolCard, Pending } from "@/components/toolkit";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
-import { attachMapLayers, loadMapConfig, mapExternalUrl } from "@/lib/map";
+import { attachMapLayers, mapExternalUrl } from "@/lib/map";
 import { maskedIp } from "@/lib/network";
 import type { Geo } from "@/lib/types";
 import { hideIpAtom } from "@/store/privacy";
@@ -75,19 +75,15 @@ export function LocationMap({ geo }: { geo: Geo }) {
           })
           .addTo(instance);
         const mapInstance = instance;
-        void loadMapConfig().then((config) => {
-          if (disposed) return;
-          detachLayers = attachMapLayers(
-            L.tileLayer,
-            mapInstance,
-            config,
-            () => {
-              setLoaded(true);
-              setTileError(false);
-            },
-            () => setTileError(true),
-          );
-        });
+        detachLayers = attachMapLayers(
+          L.tileLayer,
+          mapInstance,
+          () => {
+            setLoaded(true);
+            setTileError(false);
+          },
+          () => setTileError(true),
+        );
         const label = document.createElement("span");
         label.textContent = location;
         L.circleMarker([latitude, longitude], {

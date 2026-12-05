@@ -19,7 +19,6 @@ const GptPage = lazy(() => import("@/views/gpt"));
 const IpPage = lazy(() => import("@/views/ip"));
 const LinkPage = lazy(() => import("@/views/link"));
 const BrowserPage = lazy(() => import("@/views/browser"));
-const PingPage = lazy(() => import("@/views/ping"));
 const StatusPage = lazy(() => import("@/views/status"));
 const DnsLeakPage = lazy(() => import("@/views/dns-exit"));
 const WebRtcLeakPage = lazy(() => import("@/views/webrtc/leak-page"));
@@ -68,7 +67,6 @@ export function App() {
             <Route path="claude" element={<ClaudePage />} />
           </Route>
           <Route path="speedtest" element={<SpeedtestPage />} />
-          <Route path="ping" element={<PingPage />} />
           <Route path="status" element={<StatusPage />} />
           <Route path="browser">
             <Route

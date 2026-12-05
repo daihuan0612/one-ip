@@ -4,7 +4,7 @@ import { Pending } from "@/components/toolkit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
-import { attachMapLayers, loadMapConfig } from "@/lib/map";
+import { attachMapLayers } from "@/lib/map";
 import { maskedIp } from "@/lib/network";
 import type { Geo } from "@/lib/types";
 import { hideIpAtom } from "@/store/privacy";
@@ -63,7 +63,6 @@ export default function ExitMap({
     const element = container.current;
     if (!element) return;
     const activeMarkers = markers.current;
-    let disposed = false;
     let detachLayers = () => {};
     const instance = L.map(element, {
       scrollWheelZoom: false,
@@ -73,23 +72,18 @@ export default function ExitMap({
     instance.attributionControl.setPrefix(false);
     setLoaded(false);
     setTileError(false);
-    void loadMapConfig().then((config) => {
-      if (disposed) return;
-      detachLayers = attachMapLayers(
-        L.tileLayer,
-        instance,
-        config,
-        () => {
-          setLoaded(true);
-          setTileError(false);
-        },
-        () => setTileError(true),
-      );
-    });
+    detachLayers = attachMapLayers(
+      L.tileLayer,
+      instance,
+      () => {
+        setLoaded(true);
+        setTileError(false);
+      },
+      () => setTileError(true),
+    );
     const observer = new ResizeObserver(() => instance.invalidateSize());
     observer.observe(element);
     return () => {
-      disposed = true;
       detachLayers();
       observer.disconnect();
       fitted.current = false;

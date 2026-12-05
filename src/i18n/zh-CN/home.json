@@ -90,7 +90,6 @@
   "home.portrait.gpu": "，显卡是 {0}",
   "home.portrait.fingerprint": "偷偷告诉你，即使清空 Cookie、删除浏览器缓存，网站仍能凭浏览器指纹 {0} 认出你。",
   "home.portrait.farewell": "以上信息网页无需任何授权就能读到，这段文字也只在你的浏览器里生成。",
-  "home.portrait.signature": "—— 来自 One IP",
   "home.routeDirect": "直连",
   "home.routeProxy": "代理",
   "home.routeUnknown": "待确认",

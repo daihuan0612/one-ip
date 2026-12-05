@@ -34,7 +34,7 @@ test("header navigation maps IP details and tabbed pages to their owner", () => 
   assert.equal(activeNavigationRoute("/leak/webrtc"), "/leak");
   assert.equal(activeNavigationRoute("/unlock/claude/"), "/unlock");
   // Reachable pages outside the header highlight no link.
-  for (const path of ["/", "/ip", "/whois", "/ping", "/status", "/browser/checks"])
+  for (const path of ["/", "/ip", "/whois", "/status", "/browser/checks"])
     assert.equal(activeNavigationRoute(path), "", path);
   for (const path of [
     "/dns/",
@@ -43,7 +43,6 @@ test("header navigation maps IP details and tabbed pages to their owner", () => 
     "/claude/identity.html",
     "/missing",
     "/query/missing",
-    "/ping/missing",
     "/ai/gpt/missing",
     "/leak/missing",
     "/browser/challenges",

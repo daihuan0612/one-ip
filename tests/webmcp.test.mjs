@@ -44,13 +44,6 @@ function tools() {
           return { ip };
         },
       };
-    if (name === "@/views/ping/api")
-      return {
-        runPing: async (input, signal) => {
-          calls.push(["ping", input, signal]);
-          return { target: input.host };
-        },
-      };
     if (name === "@/views/status/api")
       return {
         getStatus: async (id, signal) => {
@@ -83,24 +76,24 @@ test("WebMCP registers unique, complete tool definitions and restricts navigatio
     assert.equal(tool.inputSchema.type, "object");
     assert.equal(typeof tool.execute, "function");
   }
-  assert.deepEqual(find("one_ip_open_page").execute({ path: "/ip" }), {
+  assert.deepEqual(find("ip_open_page").execute({ path: "/ip" }), {
     page: "/ip",
   });
   assert.deepEqual(calls, [["navigate", "/ip"]]);
   assert.throws(
-    () => find("one_ip_open_page").execute({ path: "https://example.com" }),
-    /Unknown One IP page/,
+    () => find("ip_open_page").execute({ path: "https://example.com" }),
+    /Unknown page path/,
   );
   assert.equal(calls.length, 1);
   assert.ok(
-    find("one_ip_catalog").execute().pages.includes("/browser/privacy"),
+    find("ip_catalog").execute().pages.includes("/browser/privacy"),
   );
 });
 
-test("IP and Ping tools validate before requests and forward abort signals", async () => {
+test("IP tools validate before requests and forward abort signals", async () => {
   const { calls, find } = tools();
   const signal = new AbortController().signal;
-  const ip = find("one_ip_lookup_ip");
+  const ip = find("ip_lookup_ip");
   await assert.rejects(
     ip.execute({ ip: "1.2.3.999" }, { signal }),
     /valid IPv4/,
@@ -113,43 +106,19 @@ test("IP and Ping tools validate before requests and forward abort signals", asy
     ip: "1.1.1.1",
   });
   assert.deepEqual(calls[0], ["ip", "1.1.1.1", signal]);
-
-  const ping = find("one_ip_run_ping");
-  await assert.rejects(
-    ping.execute({ host: "https://example.com" }, { signal }),
-    /host without/,
-  );
-  await assert.rejects(
-    ping.execute({ host: "example.com", regions: ["bad"] }, { signal }),
-    /Invalid regions/,
-  );
-  assert.deepEqual(await ping.execute({ host: "example.com" }, { signal }), {
-    target: "example.com",
-  });
-  assert.deepEqual(calls[1], [
-    "ping",
-    {
-      host: "example.com",
-      protocol: "icmp",
-      regions: ["AS", "EU", "NA"],
-      perRegion: 2,
-    },
-    signal,
-  ]);
-
   const aborted = new AbortController();
   aborted.abort();
   await assert.rejects(
     ip.execute({ ip: "1.1.1.1" }, { signal: aborted.signal }),
     { name: "AbortError" },
   );
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
 });
 
 test("service status selects a known service without constructing arbitrary backend paths", async () => {
   const { calls, find } = tools();
   const signal = new AbortController().signal;
-  const status = find("one_ip_service_status");
+  const status = find("ip_service_status");
   await assert.rejects(
     status.execute({ service: "../other" }, { signal }),
     /Unknown service/,

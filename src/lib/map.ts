@@ -1,7 +1,7 @@
 import { endpoint } from "@/lib/network";
 import type { Map as LeafletMap, TileLayer, TileLayerOptions } from "leaflet";
 
-export type MapProvider = "osm" | "tianditu";
+export type MapProvider = "osm";
 
 export interface MapConfig {
   provider: MapProvider;
@@ -15,33 +15,26 @@ export interface MapTileLayerSpec {
 
 const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-const TIANDITU_ATTRIBUTION =
-  '&copy; <a href="https://www.tianditu.gov.cn/">天地图</a>';
-const TIANDITU_SUBDOMAINS = ["t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7"];
 
 let mapConfigPromise: Promise<MapConfig> | undefined;
 
-export function normalizeMapConfig(value: unknown): MapConfig {
-  if (!value || typeof value !== "object") return { provider: "osm" };
-  const config = value as { provider?: unknown; token?: unknown };
-  const token = typeof config.token === "string" ? config.token.trim() : "";
-  return config.provider === "tianditu" && token
-    ? { provider: "tianditu", token }
-    : { provider: "osm" };
+export function normalizeMapConfig(): MapConfig {
+  // One tile provider only: OpenStreetMap needs no token or account.
+  return { provider: "osm" };
 }
 
 export function loadMapConfig() {
   return (mapConfigPromise ??= endpoint<unknown>("/map/config", {
     signal: AbortSignal.timeout(3000),
   })
-    .then(normalizeMapConfig)
+    .then(() => normalizeMapConfig())
     .catch(() => {
       mapConfigPromise = undefined;
       return { provider: "osm" as const };
     }));
 }
 
-export function mapTileLayers(config: MapConfig): MapTileLayerSpec[] {
+export function mapTileLayers(): MapTileLayerSpec[] {
   const options: TileLayerOptions = {
     maxZoom: 19,
     updateWhenIdle: true,
@@ -50,25 +43,6 @@ export function mapTileLayers(config: MapConfig): MapTileLayerSpec[] {
     // Tile providers need the site origin, never the queried IP in the page URL.
     referrerPolicy: "strict-origin",
   };
-  if (config.provider === "tianditu" && config.token) {
-    const token = encodeURIComponent(config.token);
-    const url = (type: "vec_w" | "cva_w") =>
-      `https://{s}.tianditu.gov.cn/DataServer?T=${type}&x={x}&y={y}&l={z}&tk=${token}`;
-    return [
-      {
-        url: url("vec_w"),
-        options: {
-          ...options,
-          subdomains: TIANDITU_SUBDOMAINS,
-          attribution: TIANDITU_ATTRIBUTION,
-        },
-      },
-      {
-        url: url("cva_w"),
-        options: { ...options, subdomains: TIANDITU_SUBDOMAINS },
-      },
-    ];
-  }
   return [
     {
       url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -86,7 +60,6 @@ interface MapLayerSet {
 export function attachMapLayers(
   tileLayer: TileLayerFactory,
   map: LeafletMap,
-  config: MapConfig,
   onTileLoad: () => void,
   onTileError: () => void,
 ) {
@@ -105,20 +78,17 @@ export function attachMapLayers(
     }
   };
 
-  const activate = (nextConfig: MapConfig) => {
+  const activate = () => {
     if (disposed) return;
     const currentGeneration = ++generation;
-    const layers = mapTileLayers(nextConfig).map(({ url, options }) =>
+    const layers = mapTileLayers().map(({ url, options }) =>
       tileLayer(url, options),
     );
     const loadedLayers = new Set<TileLayer>();
     let reportedError = false;
     const fail = () => {
       if (disposed || currentGeneration !== generation) return;
-      if (nextConfig.provider === "tianditu") {
-        removeCurrent();
-        activate({ provider: "osm" });
-      } else if (loadedLayers.size < layers.length && !reportedError) {
+      if (loadedLayers.size < layers.length && !reportedError) {
         clearTimeout(timeout);
         reportedError = true;
         onTileError();
@@ -137,7 +107,6 @@ export function attachMapLayers(
       layer.on("tileload", () => {
         if (disposed || currentGeneration !== generation) return;
         loadedLayers.add(layer);
-        // Tianditu needs both the basemap and its place-name annotation layer.
         if (loadedLayers.size === layers.length) {
           clearTimeout(timeout);
           onTileLoad();
@@ -149,7 +118,7 @@ export function attachMapLayers(
     }
   };
 
-  activate(config);
+  activate();
   return () => {
     disposed = true;
     generation++;
@@ -175,7 +144,6 @@ export function mapExternalUrl(
     const params = new URLSearchParams({
       position: `${longitude},${latitude}`,
       coordinate: "wgs84",
-      src: "one-ip",
     });
     if (label) params.set("name", label);
     return `https://uri.amap.com/marker?${params}`;

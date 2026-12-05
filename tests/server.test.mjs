@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { pingVerificationEnv } from "./ping-verification-fixture.mjs";
 import { memoryCache } from "../server/memory-cache.mjs";
 import { rateKey, rateLimit } from "../worker/rate-limit.js";
 
@@ -177,7 +176,7 @@ test("trusted proxies supply the rightmost forwarded address or, when enabled, C
 
 test("HTTPS behind a proxy passes the same-origin check via forwarded proto or PUBLIC_ORIGIN", async () => {
   const post = (handle, extra = {}, peer) =>
-    call(handle, "/api/ping/start", {
+    call(handle, "/api/me", {
       method: "POST",
       peer,
       body: "{}",
@@ -198,26 +197,17 @@ test("HTTPS behind a proxy passes the same-origin check via forwarded proto or P
     await error(
       await post(trusted.handle, { "X-Forwarded-Proto": "https" }, "10.0.0.2"),
     ),
-    "验证凭证无效，请重新验证",
+    "不支持此请求方法",
   );
   const fixed = await app({ PUBLIC_ORIGIN: "https://ip.example.com" });
   assert.equal(
     await error(await post(fixed.handle)),
-    "验证凭证无效，请重新验证",
+    "不支持此请求方法",
   );
   assert.equal(
     await error(await post(fixed.handle, { Origin: "https://evil.example" })),
     "仅支持同源调用",
   );
-  // Challenge hostnames follow the public origin, not the Host header.
-  const configured = await app({
-    ...pingVerificationEnv,
-    PUBLIC_ORIGIN: "https://tools.example.com",
-  });
-  const challenges = await call(configured.handle, "/api/browser/challenges", {
-    headers: { Host: "evil.example" },
-  });
-  assert.ok((await challenges.json()).some((item) => item.configured));
 });
 
 test("memory cache honours max-age, skips uncacheable responses and evicts oldest entries", async () => {

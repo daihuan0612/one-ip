@@ -90,7 +90,6 @@
   "home.portrait.gpu": ", with {0} graphics",
   "home.portrait.fingerprint": "Here's a secret: even after clearing cookies and your browser cache, sites can still recognise you by your browser fingerprint, {0}.",
   "home.portrait.farewell": " A page can read all of this without asking permission, and this text was written entirely in your browser.",
-  "home.portrait.signature": "— From One IP",
   "home.routeDirect": "Direct",
   "home.routeProxy": "Proxy",
   "home.routeUnknown": "Unconfirmed",

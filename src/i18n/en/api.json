@@ -61,5 +61,7 @@
   "api.unexpectedCertificateLogDataFormat": "Unexpected certificate log data format",
   "api.unsupportedMeasurementProtocol": "Unsupported measurement protocol",
   "api.subdomainSourceInvalid": "Unexpected subdomain data format",
-  "api.subdomainSourcesUnavailable": "Subdomain sources are unavailable. Please retry later"
+  "api.subdomainSourcesUnavailable": "Subdomain sources are unavailable. Please retry later",
+  "api.apiReturnedAPageInsteadOfDataTheBackendIsNotRunning": "The API returned a page instead of data, so the backend may not be deployed.",
+  "api.apiReturnedANonJsonResponseTheBackendMayNotBeDeployed": "The API returned a non-JSON response, so the backend may not be deployed."
 }

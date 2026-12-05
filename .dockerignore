@@ -20,4 +20,3 @@ dist-pages
 **/*.log
 **/.DS_Store
 tests
-docs/screenshots

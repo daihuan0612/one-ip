@@ -78,7 +78,7 @@ export default function WhoisPage() {
             </span>
             {(history.entries.length
               ? history.entries.map((entry) => entry.query)
-              : ["qq.com", "1.1.1.1", "AS15169"]
+              : ["qq.com", "cloudflare.com", "github.com"]
             ).map((value) => (
               <Badge key={value} variant="secondary" asChild>
                 <button

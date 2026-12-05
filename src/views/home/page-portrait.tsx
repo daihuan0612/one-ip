@@ -368,11 +368,6 @@ function PortraitLetter() {
             onDone={() => ready && cacheLetter(parts)}
             speed={locale === "en" ? 200 : 80}
             className="text-[14px] leading-7 text-muted-foreground"
-            after={
-              <p className="text-right text-[13px] text-muted-foreground italic">
-                {t("home.portrait.signature")}
-              </p>
-            }
           />
         ) : (
           <PortraitSkeleton />

@@ -33,3 +33,9 @@ worker-configuration.d.ts
 # Deployment secrets (never commit)
 .secrets.*.env
 .env.docker
+
+# Local working notes (never commit)
+_backups/
+_shots/
+review-*.md
+接手文档*.md

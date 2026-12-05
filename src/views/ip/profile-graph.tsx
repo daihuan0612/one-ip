@@ -30,7 +30,6 @@ import type { ipProfile } from "./profile";
 import { ipProfileFields } from "./profile-fields";
 import { ScenarioPanel } from "./scenario-panel";
 import { reputationScaleClass } from "./styles";
-import type { useIpLatency } from "./use-ip-latency";
 
 registerECharts([
   BarChart,
@@ -177,9 +176,7 @@ export function IpReputationScale({
 export default function IpProfileGraph({
   data,
   profile,
-  inbound,
 }: {
-  inbound: ReturnType<typeof useIpLatency>;
   data: IpbotProfile;
   profile: ReturnType<typeof ipProfile>;
 }) {
@@ -295,7 +292,7 @@ export default function IpProfileGraph({
           )}
         </ResponsiveDialog>
       </ToolCard>
-      <ScenarioPanel ip={data.ip} inbound={inbound} />
+      <ScenarioPanel ip={data.ip} />
     </>
   );
 }

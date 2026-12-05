@@ -9,15 +9,9 @@ import {
   HttpError,
 } from "../worker/http.js";
 import { mapConfig } from "../worker/map.js";
-import {
-  mockPingVerification,
-  pingVerification,
-  pingVerificationEnv,
-} from "./ping-verification-fixture.mjs";
 
 const env = {
   APP_ENV: "prod",
-  ...pingVerificationEnv,
   ASSETS: { fetch: async () => new Response("SPA asset") },
   API_LIMITER: { limit: async () => ({ success: true }) },
   ACTION_LIMITER: { limit: async () => ({ success: true }) },
@@ -112,20 +106,14 @@ test("unknown APIs return JSON 404 instead of the SPA", async () => {
   assert.equal(response.status, 404);
   assert.match(response.headers.get("Content-Type"), /application\/json/);
 });
-test("map config exposes only the selected public tile provider", async () => {
-  assert.deepEqual(mapConfig({}), { provider: "osm" });
-  assert.deepEqual(mapConfig({ TIANDITU_TOKEN: "  test-token  " }), {
-    provider: "tianditu",
-    token: "test-token",
-  });
+test("map config exposes the single keyless tile provider", async () => {
+  assert.deepEqual(mapConfig(), { provider: "osm" });
+  // A leftover token from an older deployment must not switch providers.
   const response = await worker.fetch(request("/api/map/config"), {
     ...env,
     TIANDITU_TOKEN: "test-token",
   });
-  assert.deepEqual(await response.json(), {
-    provider: "tianditu",
-    token: "test-token",
-  });
+  assert.deepEqual(await response.json(), { provider: "osm" });
 });
 test("API method and origin checks", async () => {
   assert.equal(
@@ -133,8 +121,13 @@ test("API method and origin checks", async () => {
     405,
   );
   assert.equal(
-    (await worker.fetch(request("/api/ping/start"), env)).status,
+    (await worker.fetch(request("/api/me", { method: "POST" }), env)).status,
     405,
+  );
+  // Ping lives in the removed page; its routes are gone for every method.
+  assert.equal(
+    (await worker.fetch(request("/api/ping/start"), env)).status,
+    404,
   );
   assert.equal(
     (
@@ -200,105 +193,6 @@ test("removed DNS endpoints return 404 without querying upstream services", asyn
 });
 const partnerEnv = env;
 const IPBOT_WHITELISTED = "https://ip.huzhihui.com";
-const startPingRequest = (body) =>
-  request("/api/ping/start", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-
-test("Ping is verified here, then forwarded to ipbot as a whitelisted origin", async () => {
-  let captured;
-  await withFetch(
-    mockPingVerification(async (url, init) => {
-      assert.equal(url, "https://api.ipbot.net/api/ping/start");
-      assert.equal(init.method, "POST");
-      assert.equal(init.headers.Origin, IPBOT_WHITELISTED);
-      captured = JSON.parse(init.body);
-      if (captured.nodes?.[0] === "bad")
-        return Response.json({ error: "无效的探测地区" }, { status: 400 });
-      return Response.json({ id: "measurement-id-123" });
-    }),
-    async () => {
-      const unverified = await worker.fetch(
-        startPingRequest({ host: "example.com", nodes: ["JP:Tokyo"] }),
-        partnerEnv,
-      );
-      assert.equal(unverified.status, 403);
-      assert.equal(captured, undefined);
-      const response = await worker.fetch(
-        startPingRequest({
-          host: "example.com",
-          regions: ["AS", "EU"],
-          perRegion: 3,
-          verification: pingVerification,
-        }),
-        partnerEnv,
-      );
-      assert.equal(response.status, 200);
-      assert.equal((await response.json()).id, "measurement-id-123");
-      assert.deepEqual(captured, {
-        host: "example.com",
-        regions: ["AS", "EU"],
-        perRegion: 3,
-      });
-      const invalid = await worker.fetch(
-        startPingRequest({
-          host: "example.com",
-          nodes: ["bad"],
-          verification: pingVerification,
-        }),
-        partnerEnv,
-      );
-      assert.equal(invalid.status, 400);
-      assert.equal((await invalid.json()).error, "无效的探测地区");
-    },
-  );
-});
-test("Ping nodes and results come from ipbot; a refused origin is a 502", async () => {
-  const urls = [];
-  await withFetch(
-    async (url, init) => {
-      urls.push(url);
-      assert.equal(init.headers.Origin, IPBOT_WHITELISTED);
-      return url.endsWith("/ping/nodes")
-        ? Response.json([{ id: "JP:Tokyo", cc: "jp", city: "Tokyo", name: "Tokyo" }])
-        : Response.json({ id: "measurement-id-123", status: "finished" });
-    },
-    async () => {
-      const nodes = await worker.fetch(request("/api/ping/nodes"), partnerEnv);
-      assert.equal((await nodes.json())[0].id, "JP:Tokyo");
-      const result = await worker.fetch(
-        request("/api/ping/result/measurement-id-123"),
-        partnerEnv,
-      );
-      assert.equal((await result.json()).status, "finished");
-      const invalid = await worker.fetch(
-        request("/api/ping/result/short"),
-        partnerEnv,
-      );
-      assert.equal(invalid.status, 400);
-    },
-  );
-  assert.deepEqual(urls, [
-    "https://api.ipbot.net/api/ping/nodes",
-    "https://api.ipbot.net/api/ping/result/measurement-id-123",
-  ]);
-  await withFetch(
-    async (url, init) => {
-      assert.equal(init.headers.Origin, "https://tools.huzhihui.com");
-      return Response.json({ error: "页面会话已过期，请刷新页面" }, { status: 401 });
-    },
-    async () => {
-      const response = await worker.fetch(
-        request("/api/ping/result/measurement-id-456"),
-        { ...env, IPBOT_ORIGIN: "https://tools.huzhihui.com" },
-      );
-      // Not whitelisted is an operator problem: no ipbot session message leaks.
-      assert.equal(response.status, 502);
-    },
-  );
-});
 test("WHOIS and network lookups go to ipbot after local input checks", async () => {
   const urls = [];
   await withFetch(

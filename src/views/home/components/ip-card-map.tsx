@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { attachMapLayers, loadMapConfig } from "@/lib/map";
+import { attachMapLayers } from "@/lib/map";
 import type { Geo } from "@/lib/types";
 import type { Map as LeafletMap } from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -41,8 +41,8 @@ export function IpCardMap({ geo }: { geo?: Geo }) {
     let observer: ResizeObserver | undefined;
     let detachLayers = () => {};
     setLoaded(false);
-    void Promise.all([import("leaflet"), loadMapConfig()])
-      .then(([{ default: L }, config]) => {
+    void import("leaflet")
+      .then(({ default: L }) => {
         if (disposed) return;
         instance = L.map(element, {
           zoomControl: false,
@@ -63,7 +63,6 @@ export function IpCardMap({ geo }: { geo?: Geo }) {
         detachLayers = attachMapLayers(
           L.tileLayer,
           instance,
-          config,
           () => {
             if (!disposed) setLoaded(true);
           },

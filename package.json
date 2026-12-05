@@ -6,17 +6,14 @@
   "engines": {
     "node": ">=24"
   },
-  "version": "26.922.1906",
+  "version": "26.1205.1530",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "deploy": "wrangler deploy",
-    "deploy:pages": "wrangler pages deploy --cwd deploy/pages",
     "build": "tsc -b && vite build",
-    "build:pages": "pnpm build && node scripts/build-server.mjs pages",
     "build:docker": "pnpm build && node scripts/build-server.mjs docker",
     "start": "node .output/server.mjs",
-    "pages:dev": "wrangler pages dev --cwd deploy/pages",
     "worker:dev": "node scripts/worker-dev.mjs",
     "worker:types": "wrangler types",
     "test": "wrangler deploy --dry-run --env='' --outdir .worker-test && node --import ./tests/register-paths.mjs --test tests/*.test.mjs",

@@ -23,7 +23,6 @@ const descriptions: Record<string, string> = {
     "pageHelp.reviewWebsitePermissionsBrowserCapabilitiesWebrtcEgressUnderstand",
   ),
   "/whois": t("pageHelp.lookUpRegistrationDetailsDomainIpAsnIncluding"),
-  "/ping": t("pageHelp.testLatencyPacketLossRegionsAroundWorldCompare"),
   "/unlock/gpt": t(
     "pageHelp.checkNetworkEgressConnectivityGptServicesTroubleshootAccess",
   ),
