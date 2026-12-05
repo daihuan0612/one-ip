@@ -56,4 +56,15 @@ jobs:
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: pnpm exec wrangler deploy
+        run: |
+          api=https://api.cloudflare.com/client/v4
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          for path in \
+            "accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/one-ip" \
+            "accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/one-ip/deployments" \
+            "accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"; do
+            code=$(curl -sS -o /tmp/cf.json -w "%{http_code}" -H "$auth" "$api/$path" || echo 000)
+            echo "probe $path => HTTP $code"
+            head -c 300 /tmp/cf.json; echo
+          done
+          pnpm exec wrangler deploy
