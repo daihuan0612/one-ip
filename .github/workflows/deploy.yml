@@ -48,14 +48,19 @@ jobs:
             exit 1
           fi
           pnpm exec wrangler whoami
-          echo "--- token verify ---"
-          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            https://api.cloudflare.com/client/v4/user/tokens/verify | head -c 400
-          echo
-          echo "--- account workers scripts (first 300 chars) ---"
-          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts?per_page=5" | head -c 300
-          echo
+          api=https://api.cloudflare.com/client/v4
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          probe() {
+            name="$1"; url="$2"
+            code=$(curl -sS -o /tmp/body.json -w "%{http_code}" -H "$auth" "$url" || echo 000)
+            echo "--- $name => HTTP $code"
+            head -c 400 /tmp/body.json; echo
+          }
+          probe "user/tokens/verify" "$api/user/tokens/verify"
+          probe "accounts/:id" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID"
+          probe "workers/scripts" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts?per_page=5"
+          probe "workers/scripts/one-ip" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/one-ip"
+          probe "workers/subdomain" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
