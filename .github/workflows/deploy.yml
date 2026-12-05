@@ -53,6 +53,15 @@ jobs:
           echo "本令牌所属账号：${account:0:8}…（只用这一行里的账号部署）"
           printf '%s\n' "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);for(const a of j.accounts||[])console.log(`  - ${a.name} (${a.id.slice(0,8)}…)`)})'
           echo "CLOUDFLARE_ACCOUNT_ID=$account" >> "$GITHUB_ENV"
+          echo "--- 令牌权限体检（状态码非 200 就是权限不够）---"
+          api=https://api.cloudflare.com/client/v4
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          for path in "accounts/$account" "accounts/$account/workers/scripts?per_page=5" "accounts/$account/memberships"; do
+            code=$(curl -sS -o /tmp/cf.json -w "%{http_code}" -H "$auth" "$api/$path" || echo 000)
+            echo "  $path => HTTP $code"
+            [ "$code" = "200" ] || head -c 200 /tmp/cf.json
+            echo
+          done
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
