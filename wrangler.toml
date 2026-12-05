@@ -3,6 +3,12 @@ main = "worker/index.js"
 compatibility_date = "2026-09-09"
 compatibility_flags = ["nodejs_compat"]
 
+# 自定义域名：部署时 Cloudflare 自动建 DNS 记录并绑定。
+# 如果提示已被别的项目占用（Pages 自定义域），先到那个 Pages 项目里移除该域名再来部署。
+[[routes]]
+pattern = "ip.llx.de5.net"
+custom_domain = true
+
 [assets]
 directory = "./dist"
 binding = "ASSETS"
