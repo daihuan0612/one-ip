@@ -36,6 +36,26 @@ const isKnownPath = (path) =>
     prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix || path.startsWith(`${prefix}/`),
   );
 
+/** 带扩展名的静态资源（含哈希文件）可以长缓存；页面外壳、目录路径和版本清单不行。 */
+const SHELL_PATHS = new Set(["/app-version.json"]);
+const isShellPath = (path) =>
+  SHELL_PATHS.has(path) || path.endsWith("/") || !/\.[a-z][a-z0-9]*$/i.test(path) || /\.html?$/i.test(path);
+
+/**
+ * 页面外壳（以及版本清单）不进边缘缓存：部署后各节点若还派发旧 index.html，
+ * 旧 bundle 里内联的构建时间会跟新 app-version.json 对不上，前端就会一直提示“发现新版本”。
+ */
+function shellResponse(response) {
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
+  headers.set("CDN-Cache-Control", "no-store");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -48,7 +68,9 @@ export default {
         url.protocol = "http:";
         return fetch(new Request(url, request));
       }
-      return env.ASSETS.fetch(request);
+      const response = await env.ASSETS.fetch(request);
+      if (request.method === "GET" && isShellPath(url.pathname)) return shellResponse(response);
+      return response;
     }
     try {
       const origin = request.headers.get("Origin");

@@ -6,7 +6,7 @@
   "engines": {
     "node": ">=24"
   },
-  "version": "26.1205.1612",
+  "version": "26.1205.1635",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,7 +16,7 @@
     "start": "node .output/server.mjs",
     "worker:dev": "node scripts/worker-dev.mjs",
     "worker:types": "wrangler types",
-    "test": "wrangler deploy --dry-run --env='' --outdir .worker-test && node --import ./tests/register-paths.mjs --test tests/*.test.mjs",
+    "test": "wrangler deploy --dry-run --outdir .worker-test && node --import ./tests/register-paths.mjs --test \"tests/*.test.mjs\"",
     "lint": "oxlint",
     "preview": "vite preview",
     "format": "prettier --write .",

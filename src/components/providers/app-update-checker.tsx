@@ -7,10 +7,13 @@ import { useAtom } from "jotai";
 /** "Remind me later" hides the notice for this long. */
 const snoozeMs = 30 * 60_000;
 let snoozedUntil = 0;
+/** Each deployed build is announced at most once, so a stale tab cannot nag forever. */
+const seenBuildKey = "appUpdateAnnouncedBuild";
 
 type WorkerMessage = {
   type: "baseline" | "unchanged" | "changed" | "unavailable" | "error";
   message?: string;
+  build?: string;
 };
 
 export function AppUpdateChecker() {
@@ -46,8 +49,18 @@ export function AppUpdateChecker() {
       });
     };
     const onMessage = ({ data }: MessageEvent<WorkerMessage>) => {
-      if (data?.type === "changed" && Date.now() >= snoozedUntil)
+      if (data?.type === "changed" && Date.now() >= snoozedUntil) {
+        // 同一次部署只提醒一次：旧标签页里的构建时间对不上时，不会再每分钟弹一遍。
+        if (data.build) {
+          try {
+            if (window.localStorage.getItem(seenBuildKey) === data.build) return;
+            window.localStorage.setItem(seenBuildKey, data.build);
+          } catch {
+            // Storage can be blocked; the notice is still shown once per page load.
+          }
+        }
         setAvailable(true);
+      }
       if (data?.type === "error")
         console.debug("App update check failed.", data.message);
     };

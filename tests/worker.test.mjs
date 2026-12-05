@@ -361,3 +361,22 @@ test("WeChat icon uses its official resource because the icon provider returns 4
     assert.equal((await worker.fetch(request("/api/icons/weixin.qq.com"), env)).status, 200);
   });
 });
+test("the page shell and version manifest are never edge cached", async () => {
+  const withHeaders = {
+    ...env,
+    ASSETS: {
+      fetch: async () =>
+        new Response("<!doctype html>", {
+          headers: { "Content-Type": "text/html", "Cache-Control": "public, max-age=0" },
+        }),
+    },
+  };
+  for (const path of ["/", "/ip/1.1.1.1", "/app-version.json"]) {
+    const response = await worker.fetch(request(path), withHeaders);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("CDN-Cache-Control"), "no-store", path);
+    assert.match(response.headers.get("Cache-Control") ?? "", /no-store/, path);
+  }
+  const asset = await worker.fetch(request("/assets/index-BO5lwUsO.js"), withHeaders);
+  assert.equal(asset.headers.get("CDN-Cache-Control"), null);
+});

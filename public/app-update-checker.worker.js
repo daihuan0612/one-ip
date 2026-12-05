@@ -26,6 +26,7 @@ async function check(message) {
       throw new Error("Invalid build version");
     self.postMessage({
       type: version.build === message.build ? "unchanged" : "changed",
+      build: version.build,
     });
   } catch (error) {
     self.postMessage({
