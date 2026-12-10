@@ -483,7 +483,47 @@ test("an own-IP geo lookup falls back to request.cf when ipbot is rate limited",
   );
 });
 
-test("a third-party geo lookup reports the upstream limit instead of inventing a location", async () => {
+test("a third-party geo lookup falls back to the secondary source when ipbot is limited", async () => {
+  const req = request("/api/geoip/1.1.1.1", {
+    headers: { "CF-Connecting-IP": "120.229.48.9" },
+  });
+  await withFetch(
+    async (url) => {
+      if (String(url).startsWith("https://api.ipbot.net/"))
+        return new Response(null, { status: 429 });
+      assert.match(String(url), /^https:\/\/ipwho\.is\/1\.1\.1\.1\?lang=zh-CN/);
+      return Response.json({
+        ip: "1.1.1.1",
+        success: true,
+        country: "澳大利亚",
+        country_code: "AU",
+        region: "新南威尔士州",
+        city: "悉尼",
+        latitude: -33.8688,
+        longitude: 151.209,
+        connection: {
+          asn: 13335,
+          isp: "Cloudflare, Inc.",
+          org: "Cloudflare, Inc.",
+        },
+        timezone: { id: "Australia/Sydney" },
+      });
+    },
+    async () => {
+      const response = await worker.fetch(req, env);
+      assert.equal(response.status, 200);
+      const data = await response.json();
+      assert.equal(data.ip, "1.1.1.1");
+      assert.equal(data.country, "澳大利亚");
+      assert.equal(data.city, "悉尼");
+      assert.equal(data.isp, "Cloudflare, Inc.");
+      assert.equal(data.asn, 13335);
+      assert.equal(data.source, "ipwho.is");
+    },
+  );
+});
+
+test("a third-party geo lookup reports the limit when both sources are unavailable", async () => {
   const req = request("/api/geoip/1.1.1.1", {
     headers: { "CF-Connecting-IP": "120.229.48.9" },
   });

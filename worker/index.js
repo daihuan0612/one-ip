@@ -1,4 +1,5 @@
 import { cachedJson } from "./cache.js";
+import { fallbackGeo } from "./geo-fallback.js";
 import { cfGeo } from "./geo.js";
 import { clientIp, HttpError, json, publicIp } from "./http.js";
 import { siteIcon } from "./icons.js";
@@ -142,7 +143,15 @@ export default {
           return await cachedJson(
             new URL(`/api/geoip/${encodeURIComponent(ip)}`, url.origin),
             21_600,
-            () => geoIp(ip, env),
+            // 兜底源也失败时保留 ipbot 的原始错误（429 仍报 429），别把限流说成故障。
+            () =>
+              geoIp(ip, env).catch(async (error) => {
+                try {
+                  return await fallbackGeo(ip, env);
+                } catch {
+                  throw error;
+                }
+              }),
           );
         } catch (error) {
           // 查的是访客自己 → request.cf 就有同一份归属地，不必让卡片空着。
