@@ -491,6 +491,8 @@ test("a third-party geo lookup falls back to the secondary source when ipbot is 
     async (url) => {
       if (String(url).startsWith("https://api.ipbot.net/"))
         return new Response(null, { status: 429 });
+      if (String(url).startsWith("https://ip.guide/"))
+        return new Response(null, { status: 429 });
       assert.match(String(url), /^https:\/\/ipwho\.is\/1\.1\.1\.1\?lang=zh-CN/);
       return Response.json({
         ip: "1.1.1.1",
