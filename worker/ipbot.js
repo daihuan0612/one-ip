@@ -38,13 +38,17 @@ function headers(env, extra = {}, whitelisted = false) {
 }
 
 /**
- * GET one of ipbot's keyless public IP routes (`/geoip/…`, `/ip/lookup/…`, `/ip/profile/…`).
- * `IPBOT_API_URL` points at a self-hosted ipbot; it defaults to the public instance.
+ * GET one of ipbot's public IP routes. `IPBOT_API_URL` points at a self-hosted ipbot;
+ * it defaults to the public instance.
+ *
+ * `whitelisted` decides whether `Origin` goes out: `/ip/profile` and `/ip/lookup` answer
+ * 403 to anonymous callers, so they need it; `/geoip` is keyless either way, and without
+ * `Origin` ipbot serves it from its own CDN cache instead of the rate-limited origin.
  */
-export async function ipbot(env, path, maxBytes) {
+export async function ipbot(env, path, maxBytes, whitelisted = false) {
   return upstream(
     `${base(env)}/api${path}`,
-    { headers: headers(env), redirect: "manual" },
+    { headers: headers(env, {}, whitelisted), redirect: "manual" },
     maxBytes,
   );
 }
@@ -145,7 +149,12 @@ const coordinate = (value, limit) =>
 /** Location, per-dataset sources and RDAP for one public IP. */
 export async function lookupIp(value, env) {
   const ip = publicIp(value);
-  const data = await ipbot(env, `/ip/lookup/${encodeURIComponent(ip)}`);
+  const data = await ipbot(
+    env,
+    `/ip/lookup/${encodeURIComponent(ip)}`,
+    undefined,
+    true,
+  );
   const geo = data?.geo;
   if (!sameIp(geo?.ip, ip)) throw new Error("IP 数据源返回的地址不匹配");
   return {
@@ -169,7 +178,12 @@ export async function lookupIp(value, env) {
 /** Full flat profile: location, network, intel flags, scores, history, rDNS and routing. */
 export async function ipProfile(value, env) {
   const ip = publicIp(value);
-  const data = await ipbot(env, `/ip/profile/${encodeURIComponent(ip)}`);
+  const data = await ipbot(
+    env,
+    `/ip/profile/${encodeURIComponent(ip)}`,
+    undefined,
+    true,
+  );
   if (!sameIp(data?.ip, ip)) throw new Error("IP 数据源返回的地址不匹配");
   return data;
 }

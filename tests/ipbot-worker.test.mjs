@@ -98,8 +98,10 @@ test("ipbot upstream errors keep their status class", async () => {
 
 test("ipbot lookup sources become Geo rows for the requested address", async () => {
   await withFetch(
-    async (url) => {
+    async (url, init) => {
       assert.equal(url, "https://api.ipbot.net/api/ip/lookup/1.1.1.1");
+      // This route answers 403 to anonymous callers, so the whitelist origin must go out.
+      assert.equal(init.headers.Origin, "https://ip.huzhihui.com");
       return Response.json({
         geo: { ip: "1.1.1.1", country: "Australia", country_code: "AU" },
         sources: [
@@ -130,8 +132,9 @@ test("ipbot lookup sources become Geo rows for the requested address", async () 
 
 test("ipbot profile is returned as-is for the requested address", async () => {
   await withFetch(
-    async (url) => {
+    async (url, init) => {
       assert.equal(url, "https://api.ipbot.net/api/ip/profile/1.1.1.1");
+      assert.equal(init.headers.Origin, "https://ip.huzhihui.com");
       return Response.json({ ip: "1.1.1.1", trust_score: 90 });
     },
     async () =>
