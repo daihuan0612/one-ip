@@ -53,7 +53,36 @@ export async function lookupIpLocation(
   };
 }
 
-/** Prefer the full profile; degrade to the location lookup when it fails. */
+/** Location only, from the edge-cached geo route — last resort when ipbot limits both. */
+export async function lookupIpGeo(
+  ip: string,
+  signal?: AbortSignal,
+): Promise<IpbotLookup> {
+  const geo = await endpoint<Geo>(`/geoip/${encodeURIComponent(ip)}`, {
+    signal,
+  });
+  if (!sameIp(geo.ip, ip) || (!geo.country && !geo.isp))
+    throw new Error(t("api.theIpLocationSourceReturnedNoValidResult"));
+  const profile = ipbotProfileSchema.parse({
+    ip,
+    country: geo.country,
+    countryCode: geo.country_code,
+    region: geo.region,
+    city: geo.city,
+    isp: geo.isp,
+    asn: typeof geo.asn === "number" ? geo.asn : undefined,
+  });
+  return {
+    profile,
+    geo,
+    sources: [],
+    rdap: undefined,
+    risk: { available: false, reason: t("ip.primarySourceUnavailable") },
+    fallback: true,
+  };
+}
+
+/** Prefer the full profile; degrade to the location lookup, then to the geo route. */
 export async function lookupIpWithFallback(ip: string, signal?: AbortSignal) {
   try {
     return await lookupIp(ip, signal);
@@ -63,7 +92,12 @@ export async function lookupIpWithFallback(ip: string, signal?: AbortSignal) {
       return await lookupIpLocation(ip, signal);
     } catch {
       signal?.throwIfAborted();
-      throw error;
+      try {
+        return await lookupIpGeo(ip, signal);
+      } catch {
+        signal?.throwIfAborted();
+        throw error;
+      }
     }
   }
 }

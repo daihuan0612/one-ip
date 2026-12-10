@@ -6,7 +6,7 @@
   "engines": {
     "node": ">=24"
   },
-  "version": "26.1211.0025",
+  "version": "26.1211.0035",
   "type": "module",
   "scripts": {
     "dev": "vite",

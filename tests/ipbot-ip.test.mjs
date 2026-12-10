@@ -152,6 +152,38 @@ test("IP lookup keeps the profile error when the fallback also fails", async () 
     globalThis.fetch = original;
   }
 });
+test("IP lookup degrades to the geo route when both ipbot routes are unavailable", async () => {
+  const { lookupIpWithFallback } = await import("../src/views/ip/api.ts");
+  const original = globalThis.fetch;
+  const urls = [];
+  globalThis.fetch = async (url) => {
+    urls.push(String(url));
+    const value = String(url);
+    if (value.includes("/api/geoip/"))
+      return Response.json({
+        ip: "1.1.1.1",
+        country: "China",
+        country_code: "CN",
+        city: "Shenzhen",
+        asn: 9808,
+        isp: "China Mobile",
+        source: "ip.guide",
+      });
+    return new Response("{}", { status: 502 });
+  };
+  try {
+    const result = await lookupIpWithFallback("1.1.1.1");
+    assert.equal(result.fallback, true);
+    assert.equal(result.profile.countryCode, "CN");
+    assert.equal(result.profile.city, "Shenzhen");
+    assert.equal(result.profile.asn, 9808);
+    assert.deepEqual(result.sources, []);
+    assert.equal(result.risk.available, false);
+    assert.match(urls.at(-1), /\/api\/geoip\/1\.1\.1\.1$/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
 test("home geo lookup only uses the same-origin ipbot route", async () => {
   const { getGeo } = await import("../src/views/home/api.ts");
   const original = globalThis.fetch;
