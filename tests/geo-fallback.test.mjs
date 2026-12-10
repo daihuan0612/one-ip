@@ -35,7 +35,7 @@ test("the fallback source maps Chinese location fields onto the Geo shape", asyn
     async (url, init) => {
       assert.equal(
         url,
-        `${GEO_FALLBACK_URL}/120.229.48.9?lang=zh-CN&fields=success,country,country_code,region,city,latitude,longitude,connection,timezone`,
+        `${GEO_FALLBACK_URL}/120.229.48.9?lang=zh-CN&fields=ip,success,country,country_code,region,city,latitude,longitude,connection,timezone`,
       );
       assert.equal(init.headers.Accept, "application/json");
       assert.equal(init.redirect, "manual");

@@ -10,7 +10,7 @@ import { HttpError, publicIp } from "./http.js";
 export const GEO_FALLBACK_URL = "https://ipwho.is";
 
 const FIELDS =
-  "success,country,country_code,region,city,latitude,longitude,connection,timezone";
+  "ip,success,country,country_code,region,city,latitude,longitude,connection,timezone";
 
 export async function fallbackGeo(value, env) {
   const ip = publicIp(value);
