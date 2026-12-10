@@ -19,6 +19,9 @@ test("ipbot public routes are called without credentials", async () => {
     async (url, init) => {
       assert.equal(url, "https://api.ipbot.net/api/geoip/8.8.8.8");
       assert.equal(init.headers.Authorization, undefined);
+      // Sending `Origin` makes ipbot answer `no-store`, which bypasses its CDN and
+      // returns 429 from the rate-limited origin; keyless routes must not send it.
+      assert.equal(init.headers.Origin, undefined);
       assert.equal(init.redirect, "manual");
       return Response.json({
         ip: "8.8.8.8",

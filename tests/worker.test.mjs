@@ -166,7 +166,10 @@ test("visitor information uses this request only and is not cacheable", async ()
   }
 });
 test("removed legacy risk endpoint returns 404", async () => {
-  assert.equal((await worker.fetch(request("/api/iprisk/1.1.1.1"), env)).status, 404);
+  assert.equal(
+    (await worker.fetch(request("/api/iprisk/1.1.1.1"), env)).status,
+    404,
+  );
 });
 test("removed DNS endpoints return 404 without querying upstream services", async () => {
   await withFetch(
@@ -287,79 +290,143 @@ test("removed IP card endpoint returns 404", async () => {
 });
 
 test("icon proxy uses a fixed provider, caches images and strips upstream cookies", async () => {
-  await withFetch(async (url, options) => {
-    assert.equal(url, "https://icons.duckduckgo.com/ip3/github.com.ico");
-    assert.equal(options.redirect, "manual");
-    assert.equal(options.cf.cacheTtlByStatus["200-299"], 604800);
-    return new Response(new Uint8Array([0, 0, 1, 0]), {
-      headers: { "Content-Type": "image/x-icon", "Set-Cookie": "upstream=1" },
-    });
-  }, async () => {
-    const response = await worker.fetch(request("/api/icons/github.com"), env);
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get("Cache-Control"), "public, max-age=86400");
-    assert.equal(response.headers.get("Set-Cookie"), null);
-    assert.equal((await response.arrayBuffer()).byteLength, 4);
-  });
+  await withFetch(
+    async (url, options) => {
+      assert.equal(url, "https://icons.duckduckgo.com/ip3/github.com.ico");
+      assert.equal(options.redirect, "manual");
+      assert.equal(options.cf.cacheTtlByStatus["200-299"], 604800);
+      return new Response(new Uint8Array([0, 0, 1, 0]), {
+        headers: { "Content-Type": "image/x-icon", "Set-Cookie": "upstream=1" },
+      });
+    },
+    async () => {
+      const response = await worker.fetch(
+        request("/api/icons/github.com"),
+        env,
+      );
+      assert.equal(response.status, 200);
+      assert.equal(
+        response.headers.get("Cache-Control"),
+        "public, max-age=86400",
+      );
+      assert.equal(response.headers.get("Set-Cookie"), null);
+      assert.equal((await response.arrayBuffer()).byteLength, 4);
+    },
+  );
 });
 
 test("icon proxy rejects arbitrary URLs and non-image responses", async () => {
-  await withFetch(async () => { throw new Error("must not fetch"); }, async () => {
-    assert.equal((await worker.fetch(request("/api/icons/https%3A%2F%2Fevil.com"), env)).status, 400);
-  });
-  await withFetch(async () => new Response("<html>error</html>", {
-    headers: { "Content-Type": "text/html" },
-  }), async () => {
-    const response = await worker.fetch(request("/api/icons/github.com"), env);
-    assert.equal(response.status, 502);
-    assert.equal(response.headers.get("Cache-Control"), "no-store");
-  });
+  await withFetch(
+    async () => {
+      throw new Error("must not fetch");
+    },
+    async () => {
+      assert.equal(
+        (await worker.fetch(request("/api/icons/https%3A%2F%2Fevil.com"), env))
+          .status,
+        400,
+      );
+    },
+  );
+  await withFetch(
+    async () =>
+      new Response("<html>error</html>", {
+        headers: { "Content-Type": "text/html" },
+      }),
+    async () => {
+      const response = await worker.fetch(
+        request("/api/icons/github.com"),
+        env,
+      );
+      assert.equal(response.status, 502);
+      assert.equal(response.headers.get("Cache-Control"), "no-store");
+    },
+  );
 });
 
 test("icon proxy rejects upstream redirects without forwarding Location", async () => {
-  await withFetch(async () => new Response(null, {
-    status: 302,
-    headers: { Location: "https://example.com/icon.ico" },
-  }), async () => {
-    const response = await worker.fetch(request("/api/icons/github.com"), env);
-    assert.equal(response.status, 502);
-    assert.equal(response.headers.get("Location"), null);
-    assert.deepEqual(await response.json(), { error: "图标暂不可用" });
-  });
+  await withFetch(
+    async () =>
+      new Response(null, {
+        status: 302,
+        headers: { Location: "https://example.com/icon.ico" },
+      }),
+    async () => {
+      const response = await worker.fetch(
+        request("/api/icons/github.com"),
+        env,
+      );
+      assert.equal(response.status, 502);
+      assert.equal(response.headers.get("Location"), null);
+      assert.deepEqual(await response.json(), { error: "图标暂不可用" });
+    },
+  );
 });
 
 test("icon proxy falls back to a second fixed provider and remembers misses", async () => {
   const seen = [];
-  await withFetch(async (url) => {
-    seen.push(new URL(url).hostname);
-    if (url.startsWith("https://icons.duckduckgo.com/")) throw new TypeError("unreachable");
-    assert.equal(new URL(url).searchParams.get("url"), "https://fallback-icon.com");
-    return new Response("icon", { headers: { "Content-Type": "image/png" } });
-  }, async () => {
-    const response = await worker.fetch(request("/api/icons/fallback-icon.com"), env);
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get("Content-Type"), "image/png");
-  });
+  await withFetch(
+    async (url) => {
+      seen.push(new URL(url).hostname);
+      if (url.startsWith("https://icons.duckduckgo.com/"))
+        throw new TypeError("unreachable");
+      assert.equal(
+        new URL(url).searchParams.get("url"),
+        "https://fallback-icon.com",
+      );
+      return new Response("icon", { headers: { "Content-Type": "image/png" } });
+    },
+    async () => {
+      const response = await worker.fetch(
+        request("/api/icons/fallback-icon.com"),
+        env,
+      );
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("Content-Type"), "image/png");
+    },
+  );
   assert.deepEqual(seen, ["icons.duckduckgo.com", "t3.gstatic.com"]);
 
   let calls = 0;
-  await withFetch(async () => {
-    calls += 1;
-    return new Response(null, { status: 404 });
-  }, async () => {
-    assert.equal((await worker.fetch(request("/api/icons/missing-icon.com"), env)).status, 502);
-    assert.equal((await worker.fetch(request("/api/icons/missing-icon.com"), env)).status, 502);
-  });
+  await withFetch(
+    async () => {
+      calls += 1;
+      return new Response(null, { status: 404 });
+    },
+    async () => {
+      assert.equal(
+        (await worker.fetch(request("/api/icons/missing-icon.com"), env))
+          .status,
+        502,
+      );
+      assert.equal(
+        (await worker.fetch(request("/api/icons/missing-icon.com"), env))
+          .status,
+        502,
+      );
+    },
+  );
   assert.equal(calls, 2);
 });
 
 test("WeChat icon uses its official resource because the icon provider returns 404", async () => {
-  await withFetch(async (url) => {
-    assert.equal(url, "https://res.wx.qq.com/a/wx_fed/assets/res/NTI4MWU5.ico");
-    return new Response("icon", { headers: { "Content-Type": "image/x-icon" } });
-  }, async () => {
-    assert.equal((await worker.fetch(request("/api/icons/weixin.qq.com"), env)).status, 200);
-  });
+  await withFetch(
+    async (url) => {
+      assert.equal(
+        url,
+        "https://res.wx.qq.com/a/wx_fed/assets/res/NTI4MWU5.ico",
+      );
+      return new Response("icon", {
+        headers: { "Content-Type": "image/x-icon" },
+      });
+    },
+    async () => {
+      assert.equal(
+        (await worker.fetch(request("/api/icons/weixin.qq.com"), env)).status,
+        200,
+      );
+    },
+  );
 });
 test("the page shell and version manifest are never edge cached", async () => {
   const withHeaders = {
@@ -367,7 +434,10 @@ test("the page shell and version manifest are never edge cached", async () => {
     ASSETS: {
       fetch: async () =>
         new Response("<!doctype html>", {
-          headers: { "Content-Type": "text/html", "Cache-Control": "public, max-age=0" },
+          headers: {
+            "Content-Type": "text/html",
+            "Cache-Control": "public, max-age=0",
+          },
         }),
     },
   };
@@ -377,6 +447,57 @@ test("the page shell and version manifest are never edge cached", async () => {
     assert.equal(response.headers.get("CDN-Cache-Control"), "no-store", path);
     assert.match(response.headers.get("Cache-Control") ?? "", /no-store/, path);
   }
-  const asset = await worker.fetch(request("/assets/index-BO5lwUsO.js"), withHeaders);
+  const asset = await worker.fetch(
+    request("/assets/index-BO5lwUsO.js"),
+    withHeaders,
+  );
   assert.equal(asset.headers.get("CDN-Cache-Control"), null);
+});
+
+test("an own-IP geo lookup falls back to request.cf when ipbot is rate limited", async () => {
+  const req = request("/api/geoip/120.229.48.9", {
+    headers: { "CF-Connecting-IP": "120.229.48.9" },
+  });
+  Object.defineProperty(req, "cf", {
+    value: {
+      country: "CN",
+      region: "Guangdong",
+      city: "Shenzhen",
+      asn: 9808,
+      asOrganization: "China Mobile",
+    },
+  });
+  await withFetch(
+    async () => new Response(null, { status: 429 }),
+    async () => {
+      const response = await worker.fetch(req, env);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("Cache-Control"), "no-store");
+      const data = await response.json();
+      assert.equal(data.ip, "120.229.48.9");
+      assert.equal(data.country, "CN");
+      assert.equal(data.city, "Shenzhen");
+      assert.equal(data.isp, "China Mobile");
+      assert.equal(data.asn, 9808);
+    },
+  );
+});
+
+test("a third-party geo lookup reports the upstream limit instead of inventing a location", async () => {
+  const req = request("/api/geoip/1.1.1.1", {
+    headers: { "CF-Connecting-IP": "120.229.48.9" },
+  });
+  Object.defineProperty(req, "cf", {
+    value: { country: "CN", city: "Shenzhen", asn: 9808 },
+  });
+  await withFetch(
+    async () => new Response(null, { status: 429 }),
+    async () => {
+      const response = await worker.fetch(req, env);
+      assert.equal(response.status, 429);
+      assert.deepEqual(await response.json(), {
+        error: "外部数据源限流，请稍后重试",
+      });
+    },
+  );
 });

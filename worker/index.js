@@ -33,13 +33,31 @@ const KNOWN_PREFIXES = [
 const isKnownPath = (path) =>
   KNOWN_PATHS.has(path) ||
   KNOWN_PREFIXES.some((prefix) =>
-    prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix || path.startsWith(`${prefix}/`),
+    prefix.endsWith("/")
+      ? path.startsWith(prefix)
+      : path === prefix || path.startsWith(`${prefix}/`),
   );
+
+/**
+ * 访客自己的归属地，`request.cf` 里就有，不依赖外部数据源。
+ * 拿不到真实公网 IP（本地调试、无 CF-Connecting-IP）时返回 undefined。
+ */
+function ownGeo(request) {
+  try {
+    const data = cfGeo(request);
+    return publicIp(data.ip) === data.ip ? data : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** 带扩展名的静态资源（含哈希文件）可以长缓存；页面外壳、目录路径和版本清单不行。 */
 const SHELL_PATHS = new Set(["/app-version.json"]);
 const isShellPath = (path) =>
-  SHELL_PATHS.has(path) || path.endsWith("/") || !/\.[a-z][a-z0-9]*$/i.test(path) || /\.html?$/i.test(path);
+  SHELL_PATHS.has(path) ||
+  path.endsWith("/") ||
+  !/\.[a-z][a-z0-9]*$/i.test(path) ||
+  /\.html?$/i.test(path);
 
 /**
  * 页面外壳（以及版本清单）不进边缘缓存：部署后各节点若还派发旧 index.html，
@@ -69,7 +87,8 @@ export default {
         return fetch(new Request(url, request));
       }
       const response = await env.ASSETS.fetch(request);
-      if (request.method === "GET" && isShellPath(url.pathname)) return shellResponse(response);
+      if (request.method === "GET" && isShellPath(url.pathname))
+        return shellResponse(response);
       return response;
     }
     try {
@@ -118,11 +137,20 @@ export default {
       }
       if (path.startsWith("/geoip/")) {
         const ip = publicIp(decodeURIComponent(path.slice(7)));
-        return await cachedJson(
-          new URL(`/api/geoip/${encodeURIComponent(ip)}`, url.origin),
-          3600,
-          () => geoIp(ip, env),
-        );
+        // 与 ipbot 自己的 CDN 缓存周期一致：归属地数据一天内几乎不变。
+        try {
+          return await cachedJson(
+            new URL(`/api/geoip/${encodeURIComponent(ip)}`, url.origin),
+            21_600,
+            () => geoIp(ip, env),
+          );
+        } catch (error) {
+          // 查的是访客自己 → request.cf 就有同一份归属地，不必让卡片空着。
+          const own = ownGeo(request);
+          if (own && own.ip === ip && (own.country || own.isp))
+            return json(own);
+          throw error;
+        }
       }
       if (path.startsWith("/ip/network/")) {
         const ip = publicIp(decodeURIComponent(path.slice(12)));
@@ -140,7 +168,7 @@ export default {
         const ip = publicIp(decodeURIComponent(path.slice(11)));
         return await cachedJson(
           new URL(`/api/ip/lookup/v2/${encodeURIComponent(ip)}`, url.origin),
-          3600,
+          21_600,
           () => lookupIp(ip, env),
           (data) => data.sources.length > 0 && data.rdap !== undefined,
         );

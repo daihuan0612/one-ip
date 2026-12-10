@@ -25,13 +25,16 @@ export const IPBOT_ORIGIN = "https://ip.huzhihui.com";
  * ipbot whitelists partner domains by `Origin` (`PARTNER_DOMAINS` on ipbot): those calls
  * need no page session and are not rate limited. `IPBOT_ORIGIN` overrides it for a fork
  * on another whitelisted domain.
+ *
+ * `Origin` is opt-in: ipbot answers a request *with* `Origin` using
+ * `Cache-Control: no-store`, so every such call bypasses its CDN and hits the origin,
+ * where the shared Cloudflare egress IP is rate limited (429). Keyless routes therefore
+ * go out without `Origin` and are served from ipbot's own `s-maxage=21600` cache.
  */
-function headers(env, extra = {}) {
-  return {
-    Accept: "application/json",
-    Origin: env?.IPBOT_ORIGIN?.trim() || IPBOT_ORIGIN,
-    ...extra,
-  };
+function headers(env, extra = {}, whitelisted = false) {
+  const value = { Accept: "application/json", ...extra };
+  if (whitelisted) value.Origin = env?.IPBOT_ORIGIN?.trim() || IPBOT_ORIGIN;
+  return value;
 }
 
 /**
@@ -55,7 +58,7 @@ async function partner(env, path, init = {}, maxBytes = 2_000_000) {
   try {
     response = await fetch(`${base(env)}/api${path}`, {
       ...init,
-      headers: headers(env, init.headers),
+      headers: headers(env, init.headers, true),
       redirect: "manual",
       signal: AbortSignal.timeout(15_000),
     });
