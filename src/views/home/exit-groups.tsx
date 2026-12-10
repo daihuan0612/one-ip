@@ -199,7 +199,10 @@ export function ExitGroups({
                       {!special && (
                         <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                           <span className="shrink-0">
-                            <CountryFlag code={geo?.country_code} />
+                            <CountryFlag
+                              code={geo?.country_code}
+                              country={geo?.country}
+                            />
                           </span>
                           <div className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
                             <CompactText

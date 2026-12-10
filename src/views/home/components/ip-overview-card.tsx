@@ -142,7 +142,11 @@ export function IpOverviewCard({
               <Pending>{t("common.loading")}</Pending>
             ) : geo ? (
               <>
-                <CountryFlag code={geo.country_code} size="lg" />
+                <CountryFlag
+                  code={geo.country_code}
+                  country={geo.country}
+                  size="lg"
+                />
                 <IpText
                   ip={geo.ip}
                   link={false}

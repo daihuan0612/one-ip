@@ -231,7 +231,11 @@ export function SplitResults({ summary = false }: { summary?: boolean }) {
                   setDetailIp(key);
                 }}
               >
-                <CountryFlag code={geo.country_code} size="lg" />
+                <CountryFlag
+                  code={geo.country_code}
+                  country={geo.country}
+                  size="lg"
+                />
                 <span className="grid min-w-0 gap-0.5">
                   <span className={summaryLineClass}>
                     <span

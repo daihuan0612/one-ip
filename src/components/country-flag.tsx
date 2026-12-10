@@ -13,12 +13,15 @@ const sizes = {
 /** Lazily loaded flag with a shimmer placeholder and a globe fallback. */
 export function CountryFlag({
   code,
+  country: name,
   size = "sm",
 }: {
   code?: string;
+  /** Country name; used when the source only returns a name (ip.guide does). */
+  country?: string;
   size?: keyof typeof sizes;
 }) {
-  const country = countryCode(code);
+  const country = countryCode(code) ?? countryCode(name);
   const { className, width } = sizes[size];
   const src = country
     ? `https://flagcdn.com/w${width}/${country}.png`
